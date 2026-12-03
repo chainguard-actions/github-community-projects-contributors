@@ -4,7 +4,7 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
@@ -16,32 +16,43 @@ Action **github-community-projects--contributors/v2.0.19** was hardened automati
 
 ### unpinned-uses (severity: high)
 
-The action.yml Docker image reference uses a mutable tag (`v2`) instead of a SHA digest. This means the action could silently pull a different (potentially malicious) image on future runs. The reference `docker://ghcr.io/github-community-projects/contributors:v2` should be replaced with a SHA-pinned form such as `docker://ghcr.io/github-community-projects/contributors@sha256:<64-hex-char-digest>`.
+The docker action's runs.image points to a mutable tag rather than an immutable SHA256 digest: `image: "docker://ghcr.io/github-community-projects/contributors:v2"`. Whoever can push that tag can change the code this action runs. Pin it to a digest, e.g. `docker://ghcr.io/github-community-projects/contributors@sha256:<digest> # v2`.
 
 Locations:
 
 - `action.yml:7`
 
-### script-injection (severity: high)
+### prior-fix (severity: high)
 
-Sub-rule (a): `${{ matrix.python-version }}` is interpolated directly inside two `run:` shell command strings in python-ci.yml. Although `matrix.*` values are typically developer-controlled, they still flow through YAML template substitution before the shell processes them, making any special characters in the value executable shell syntax. The offending lines are:
-  - `run: uv python install ${{ matrix.python-version }}`
-  - `run: uv sync --frozen --python ${{ matrix.python-version }}`
-Fix: move the value into an `env:` variable and reference it as a quoted shell variable, e.g. `run: uv python install "$PYTHON_VERSION"`.
+Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed action.yml without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
+```diff
+diff --git a/action.yml b/action.yml
+index 8c67b8c..fefec67 100644
+--- a/action.yml
++++ b/action.yml
+@@ -4,7 +4,7 @@ author: "github"
+ description: "A GitHub Action to report out contributors and contributions to a repository or organization"
+ runs:
+   using: "docker"
+-  image: "docker://ghcr.io/github-community-projects/contributors:v2"
++  image: "docker://ghcr.io/github-community-projects/contributors:v2@sha256:c8f72951fa069eab2ac73b21ed114a3fde961076245fbf4bac16d651b6a10325"
+ branding:
+   icon: "users"
+   color: "green"
+
+```
 
 Locations:
 
-- `.github/workflows/python-ci.yml:37`
-- `.github/workflows/python-ci.yml:39`
+- `action.yml`
 
 ## Iteration Notes
 
 ### Iteration 1
 
-**Fixes applied:** unpinned-uses, script-injection
+**Fixes applied:** unpinned-uses, prior-fix
 
 **Notes:**
 
-1. action.yml: Pinned the Docker image reference from `docker://ghcr.io/github-community-projects/contributors:v2` to `docker://ghcr.io/github-community-projects/contributors:v2@sha256:c8f72951fa069eab2ac73b21ed114a3fde961076245fbf4bac16d651b6a10325`, preserving the `docker://` scheme and `:v2` tag inline.
-2. .github/workflows/python-ci.yml: Moved `${{ matrix.python-version }}` out of both `run:` shell strings into `env:` blocks as `PYTHON_VERSION`, then referenced it as `"$PYTHON_VERSION"` in the shell commands to prevent script injection.
+Pinned runs.image to docker://ghcr.io/github-community-projects/contributors:v2@sha256:c8f72951fa069eab2ac73b21ed114a3fde961076245fbf4bac16d651b6a10325. That is the digest of the v2.0.19 image, which matches this version. The floating v2 tag now resolves to a newer digest (5537845e...), so the version-specific digest was used. The docker:// scheme and the v2 tag are kept inline. This is the same change as the previous harden.
 
